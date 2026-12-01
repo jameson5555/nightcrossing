@@ -330,6 +330,39 @@
     "difficulty": "Normal"
   },
   {
+    "id": "food---cooking-vol25",
+    "title": "Food & Cooking 25",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 9",
+    "cols": 10,
+    "rows": 8,
+    "letterCells": 32,
+    "theme": "Food & Cooking",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "food---cooking-vol26",
+    "title": "Food & Cooking 26",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 9",
+    "cols": 9,
+    "rows": 10,
+    "letterCells": 39,
+    "theme": "Food & Cooking",
+    "difficulty": "Hard"
+  },
+  {
+    "id": "food---cooking-vol27",
+    "title": "Food & Cooking 27",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 9",
+    "cols": 10,
+    "rows": 10,
+    "letterCells": 40,
+    "theme": "Food & Cooking",
+    "difficulty": "Normal"
+  },
+  {
     "id": "music---sound-vol1",
     "title": "Music & Sound 1",
     "author": "Nightcrossing Engine",
@@ -594,6 +627,39 @@
     "difficulty": "Normal"
   },
   {
+    "id": "music---sound-vol25",
+    "title": "Music & Sound 25",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 9",
+    "cols": 8,
+    "rows": 8,
+    "letterCells": 29,
+    "theme": "Music & Sound",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "music---sound-vol26",
+    "title": "Music & Sound 26",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 9",
+    "cols": 9,
+    "rows": 9,
+    "letterCells": 35,
+    "theme": "Music & Sound",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "music---sound-vol27",
+    "title": "Music & Sound 27",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 9",
+    "cols": 9,
+    "rows": 9,
+    "letterCells": 32,
+    "theme": "Music & Sound",
+    "difficulty": "Hard"
+  },
+  {
     "id": "ocean---marine-life-vol1",
     "title": "Ocean & Marine Life 1",
     "author": "Nightcrossing Engine",
@@ -834,6 +900,39 @@
     "letterCells": 29,
     "theme": "Ocean & Marine Life",
     "difficulty": "Normal"
+  },
+  {
+    "id": "ocean---marine-life-vol23",
+    "title": "Ocean & Marine Life 23",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 8",
+    "cols": 10,
+    "rows": 10,
+    "letterCells": 37,
+    "theme": "Ocean & Marine Life",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "ocean---marine-life-vol24",
+    "title": "Ocean & Marine Life 24",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 8",
+    "cols": 8,
+    "rows": 10,
+    "letterCells": 29,
+    "theme": "Ocean & Marine Life",
+    "difficulty": "Hard"
+  },
+  {
+    "id": "ocean---marine-life-vol25",
+    "title": "Ocean & Marine Life 25",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 9",
+    "cols": 10,
+    "rows": 10,
+    "letterCells": 36,
+    "theme": "Ocean & Marine Life",
+    "difficulty": "Hard"
   },
   {
     "id": "sports---athletics-vol1",
@@ -1551,6 +1650,39 @@
     "difficulty": "Hard"
   },
   {
+    "id": "transportation---vehicles-vol19",
+    "title": "Transportation & Vehicles 19",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 10,
+    "rows": 8,
+    "letterCells": 35,
+    "theme": "Transportation & Vehicles",
+    "difficulty": "Hard"
+  },
+  {
+    "id": "transportation---vehicles-vol20",
+    "title": "Transportation & Vehicles 20",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 10,
+    "rows": 9,
+    "letterCells": 38,
+    "theme": "Transportation & Vehicles",
+    "difficulty": "Hard"
+  },
+  {
+    "id": "transportation---vehicles-vol21",
+    "title": "Transportation & Vehicles 21",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 10,
+    "rows": 9,
+    "letterCells": 33,
+    "theme": "Transportation & Vehicles",
+    "difficulty": "Hard"
+  },
+  {
     "id": "plants---gardens-vol1",
     "title": "Plants & Gardens 1",
     "author": "Nightcrossing Engine",
@@ -1749,6 +1881,39 @@
     "difficulty": "Normal"
   },
   {
+    "id": "plants---gardens-vol19",
+    "title": "Plants & Gardens 19",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 8,
+    "rows": 9,
+    "letterCells": 35,
+    "theme": "Plants & Gardens",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "plants---gardens-vol20",
+    "title": "Plants & Gardens 20",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 10,
+    "rows": 9,
+    "letterCells": 31,
+    "theme": "Plants & Gardens",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "plants---gardens-vol21",
+    "title": "Plants & Gardens 21",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 8,
+    "rows": 10,
+    "letterCells": 35,
+    "theme": "Plants & Gardens",
+    "difficulty": "Normal"
+  },
+  {
     "id": "clothing---fashion-vol1",
     "title": "Clothing & Fashion 1",
     "author": "Nightcrossing Engine",
@@ -1811,6 +1976,39 @@
     "cols": 9,
     "rows": 8,
     "letterCells": 26,
+    "theme": "Clothing & Fashion",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "clothing---fashion-vol7",
+    "title": "Clothing & Fashion 7",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 9,
+    "rows": 10,
+    "letterCells": 40,
+    "theme": "Clothing & Fashion",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "clothing---fashion-vol8",
+    "title": "Clothing & Fashion 8",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 9,
+    "rows": 8,
+    "letterCells": 38,
+    "theme": "Clothing & Fashion",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "clothing---fashion-vol9",
+    "title": "Clothing & Fashion 9",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 9,
+    "rows": 10,
+    "letterCells": 38,
     "theme": "Clothing & Fashion",
     "difficulty": "Normal"
   },
@@ -2013,6 +2211,39 @@
     "difficulty": "Normal"
   },
   {
+    "id": "home---tools-vol19",
+    "title": "Home & Tools 19",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 9,
+    "rows": 10,
+    "letterCells": 40,
+    "theme": "Home & Tools",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "home---tools-vol20",
+    "title": "Home & Tools 20",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 9,
+    "rows": 10,
+    "letterCells": 34,
+    "theme": "Home & Tools",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "home---tools-vol21",
+    "title": "Home & Tools 21",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 7",
+    "cols": 9,
+    "rows": 10,
+    "letterCells": 37,
+    "theme": "Home & Tools",
+    "difficulty": "Normal"
+  },
+  {
     "id": "nature---wilderness-vol1",
     "title": "Nature & Wilderness 1",
     "author": "Nightcrossing Engine",
@@ -2145,6 +2376,39 @@
     "difficulty": "Normal"
   },
   {
+    "id": "nature---wilderness-vol13",
+    "title": "Nature & Wilderness 13",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 5",
+    "cols": 9,
+    "rows": 9,
+    "letterCells": 35,
+    "theme": "Nature & Wilderness",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "nature---wilderness-vol14",
+    "title": "Nature & Wilderness 14",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 5",
+    "cols": 7,
+    "rows": 8,
+    "letterCells": 30,
+    "theme": "Nature & Wilderness",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "nature---wilderness-vol15",
+    "title": "Nature & Wilderness 15",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 5",
+    "cols": 8,
+    "rows": 9,
+    "letterCells": 31,
+    "theme": "Nature & Wilderness",
+    "difficulty": "Normal"
+  },
+  {
     "id": "science---discovery-vol1",
     "title": "Science & Discovery 1",
     "author": "Nightcrossing Engine",
@@ -2211,6 +2475,39 @@
     "difficulty": "Hard"
   },
   {
+    "id": "science---discovery-vol7",
+    "title": "Science & Discovery 7",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 9,
+    "rows": 9,
+    "letterCells": 31,
+    "theme": "Science & Discovery",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "science---discovery-vol8",
+    "title": "Science & Discovery 8",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 10,
+    "rows": 10,
+    "letterCells": 35,
+    "theme": "Science & Discovery",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "science---discovery-vol9",
+    "title": "Science & Discovery 9",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 9,
+    "rows": 10,
+    "letterCells": 37,
+    "theme": "Science & Discovery",
+    "difficulty": "Normal"
+  },
+  {
     "id": "theater---film-vol1",
     "title": "Theater & Film 1",
     "author": "Nightcrossing Engine",
@@ -2275,6 +2572,39 @@
     "letterCells": 35,
     "theme": "Theater & Film",
     "difficulty": "Normal"
+  },
+  {
+    "id": "theater---film-vol7",
+    "title": "Theater & Film 7",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 9,
+    "rows": 10,
+    "letterCells": 39,
+    "theme": "Theater & Film",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "theater---film-vol8",
+    "title": "Theater & Film 8",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 8,
+    "rows": 10,
+    "letterCells": 33,
+    "theme": "Theater & Film",
+    "difficulty": "Normal"
+  },
+  {
+    "id": "theater---film-vol9",
+    "title": "Theater & Film 9",
+    "author": "Nightcrossing Engine",
+    "date": "Wave 3",
+    "cols": 10,
+    "rows": 8,
+    "letterCells": 34,
+    "theme": "Theater & Film",
+    "difficulty": "Hard"
   },
   {
     "id": "animals---wildlife-vol1",

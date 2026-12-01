@@ -1,7 +1,7 @@
 {
-  "version": "3b6396f98b8def44",
+  "version": "c1386e580cff6f01",
   "resetVersion": "bb837de6de25538c",
-  "puzzleCount": 228,
+  "puzzleCount": 258,
   "puzzleRevisions": {
     "animals---wildlife-vol13": {
       "revision": "f7fbe3d835e34107",
@@ -193,6 +193,6 @@
       "receivesNextBatch": false
     }
   },
-  "nextReleaseAt": "2026-12-01T00:00:00.000Z",
-  "generatedAt": "2026-11-03T17:56:16.542Z"
+  "nextReleaseAt": "2027-01-01T00:00:00.000Z",
+  "generatedAt": "2026-12-01T01:15:56.379Z"
 }
