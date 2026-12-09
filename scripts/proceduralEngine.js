@@ -6,6 +6,11 @@ import { hasReliableHint, isWordEntryAcceptable } from './clueQuality.js';
 import { annotateWordEntries } from './lexicalDifficulty.js';
 import { isAccessibleAnswer, passesAnswerAccessibility } from './answerAccessibility.js';
 import { applyEditorialWords } from './editorialWords.js';
+import difficultyRubric from './difficultyRubric.cjs';
+import {
+  LONG_WORD_LENGTH as RUBRIC_LONG_WORD_LENGTH,
+  VERY_LONG_WORD_LENGTH as RUBRIC_VERY_LONG_WORD_LENGTH
+} from './puzzleMetrics.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -31,6 +36,7 @@ const MIN_PLACED_WORDS = 6;
 const PREFERRED_MIN_PLACED_WORDS = 7;
 const MIN_WORD_TARGET = 6;
 const DEFAULT_LAYOUT_ATTEMPTS = 6000;
+const CHALLENGE_LONG_WORD_TARGET_SHARE = 0.35;
 const VERBOSE_GENERATION = process.env.NC_VERBOSE_GENERATION === '1';
 export const STRICT_THEME_MIN_RELEVANCE = 1.15;
 export const RELAXED_THEME_MIN_RELEVANCE = 0.75;
@@ -523,12 +529,8 @@ function hasLexicalThemeAnchor(themeName, word) {
     .some(signal => combinedTokens.some(token => token === signal || token.startsWith(signal)));
 }
 
-function pickCandidateSubset(words, maxWords, letterFrequency, options = {}) {
-  if (words.length <= maxWords) {
-    return shuffleArray(words);
-  }
-
-  const scored = words.map(word => {
+function scoreCandidateWords(words, letterFrequency, themeName) {
+  return words.map(word => {
     const len = word.answer.length;
     const crossability = wordCrossabilityScore(word.answer, letterFrequency);
     const themeScore = themeRelevanceScore(word);
@@ -547,22 +549,29 @@ function pickCandidateSubset(words, maxWords, letterFrequency, options = {}) {
     const themePenalty = themeScore < strongThemeFloor
       ? (strongThemeFloor - themeScore) * 4.5
       : 0;
-    const anchored = hasLexicalThemeAnchor(options.themeName, word);
+    const anchored = hasLexicalThemeAnchor(themeName, word);
     const lexicalPenalty = anchored ? 0 : 2.8;
     const priority = (normalizedCrossability * 2.35) + (themeScore * 5.2) + lenSuitability + lexicalEase - themePenalty - lexicalPenalty;
-    return { word, len, crossability, normalizedCrossability, themeScore, anchored, lexicalEase, priority };
+    return { word, len, crossability, themeScore, lexicalEase, priority };
   });
+}
 
+function pickCandidateSubset(scored, maxWords, preferChallenge) {
+  // Vary the longer answers and the shorter entries that connect them.
+  const candidates = preferChallenge
+    ? scored.map(item => ({ ...item, priority: item.priority + Math.random() * 4 }))
+    : scored;
   const longStrong = shuffleArray(
-    scored.filter(item => item.len >= LONG_WORD_LENGTH && item.crossability >= MIN_LONG_WORD_CROSSABILITY)
+    candidates.filter(item => item.len >= LONG_WORD_LENGTH && item.crossability >= MIN_LONG_WORD_CROSSABILITY)
   ).sort((a, b) => b.priority - a.priority);
   const longWeak = shuffleArray(
-    scored.filter(item => item.len >= LONG_WORD_LENGTH && item.crossability < MIN_LONG_WORD_CROSSABILITY)
+    candidates.filter(item => item.len >= LONG_WORD_LENGTH && item.crossability < MIN_LONG_WORD_CROSSABILITY)
   ).sort((a, b) => b.priority - a.priority);
-  const medium = shuffleArray(scored.filter(item => item.len >= 5 && item.len <= 7)).sort((a, b) => b.priority - a.priority);
-  const short = shuffleArray(scored.filter(item => item.len <= 4)).sort((a, b) => b.priority - a.priority);
+  const medium = shuffleArray(candidates.filter(item => item.len >= 5 && item.len <= 7)).sort((a, b) => b.priority - a.priority);
+  const short = shuffleArray(candidates.filter(item => item.len <= 4)).sort((a, b) => b.priority - a.priority);
 
-  const targetLong = Math.min(longStrong.length, Math.max(0, Math.round(maxWords * LONG_WORD_TARGET_SHARE)));
+  const longWordTargetShare = preferChallenge ? CHALLENGE_LONG_WORD_TARGET_SHARE : LONG_WORD_TARGET_SHARE;
+  const targetLong = Math.min(longStrong.length, Math.round(maxWords * longWordTargetShare));
   const targetShort = Math.min(short.length, Math.max(2, Math.round(maxWords * 0.33)));
   const targetMedium = Math.max(0, maxWords - targetLong - targetShort);
 
@@ -628,6 +637,7 @@ function generateBestLayout(
 ) {
   let best = null;
   let bestScore = -1000;
+  let bestChallengeTier = 0;
   const enforceLongIntersections = options.enforceLongIntersections ?? true;
   const allowLongMisses = options.allowLongMisses ?? 0;
 
@@ -642,11 +652,14 @@ function generateBestLayout(
   }
 
   const letterFrequency = buildLetterFrequency(preFiltered);
+  const scoredWords = scoreCandidateWords(preFiltered, letterFrequency, options.themeName);
+  const preferChallenge = Boolean(options.acceptChallengeLayout);
 
   for (let i = 0; i < attempts; i++) {
-    const subset = Math.random() < 0.15
-      ? shuffleArray(preFiltered).slice(0, maxWords)
-      : pickCandidateSubset(preFiltered, maxWords, letterFrequency, { themeName: options.themeName });
+    const subsetSize = preferChallenge ? Math.max(minPlacedWords, maxWords - (i % 5)) : maxWords;
+    const subset = Math.random() < 0.15 || preFiltered.length <= subsetSize
+      ? shuffleArray(preFiltered).slice(0, subsetSize)
+      : pickCandidateSubset(scoredWords, subsetSize, preferChallenge);
     const input = subset.map(w => ({ 
       answer: w.answer.toLowerCase(), 
       clue: w.clue,
@@ -763,10 +776,10 @@ function generateBestLayout(
 
     const total = layout.rows * layout.cols;
     const density = filled / total;
-    const placedRatio = layout.result.length / maxWords;
-  const avgAnswerLength = layout.result.length > 0 ? totalAnswerLength / layout.result.length : 0;
-  const targetLongWordCount = Math.max(1, Math.round(layout.result.length * LONG_WORD_TARGET_SHARE));
-  const targetVeryLongWordCount = Math.max(0, Math.round(layout.result.length * (LONG_WORD_TARGET_SHARE * 0.5)));
+    const placedRatio = layout.result.length / subsetSize;
+    const avgAnswerLength = totalAnswerLength / layout.result.length;
+    const targetLongWordCount = Math.max(1, Math.round(layout.result.length * LONG_WORD_TARGET_SHARE));
+    const targetVeryLongWordCount = Math.max(0, Math.round(layout.result.length * (LONG_WORD_TARGET_SHARE * 0.5)));
     
     // Penalize highly rectangular/not-square grids
     const ratio = Math.max(layout.rows / layout.cols, layout.cols / layout.rows);
@@ -798,11 +811,29 @@ function generateBestLayout(
     const excessLongWordPenalty = Math.max(0, longWordCount - targetLongWordCount) * SCORE_WEIGHTS.excessLongWordPenalty;
     const excessVeryLongWordPenalty = Math.max(0, veryLongWordCount - targetVeryLongWordCount) * SCORE_WEIGHTS.excessVeryLongWordPenalty;
 
-    const score = overlapScore + longWordScore + wordCountScore + wordFloorBonus + densityScore + squareBonus - ratioPenalty - avgAnswerPenalty - excessLongWordPenalty - excessVeryLongWordPenalty;
+    const qualityScore = overlapScore + longWordScore + wordCountScore + wordFloorBonus + densityScore + squareBonus - ratioPenalty;
+    let score = qualityScore - avgAnswerPenalty - excessLongWordPenalty - excessVeryLongWordPenalty;
+    let challengeTier = 0;
+    if (options.acceptChallengeLayout) {
+      // Use the rubric's structural signals so rare words and opaque clues do not drive difficulty.
+      const profile = {
+        placedWords: layout.result.length,
+        avgWordLength: avgAnswerLength,
+        longWordCount: layout.result.filter(word => word.answer.length >= RUBRIC_LONG_WORD_LENGTH).length,
+        veryLongWordCount: layout.result.filter(word => word.answer.length >= RUBRIC_VERY_LONG_WORD_LENGTH).length
+      };
+      if (difficultyRubric.meetsExpertRubric(profile)) challengeTier = 2;
+      else if (difficultyRubric.meetsHardRubric(profile)) challengeTier = 1;
+      if (!challengeTier) continue;
+      score = qualityScore;
+    }
 
-    if (score > bestScore) {
+    const betterLayout = challengeTier > bestChallengeTier ||
+      (challengeTier === bestChallengeTier && score > bestScore);
+    if (betterLayout && (!options.acceptChallengeLayout || options.acceptChallengeLayout(layout))) {
       bestScore = score;
       best = layout;
+      bestChallengeTier = challengeTier;
       if (options.stopWhenValid &&
         layoutPassesLexicalGuardrails(layout, { themeName: options.themeName })) break;
     }
@@ -956,8 +987,24 @@ export function generateThemedPuzzle(id, themeName, availableWords, options = {}
 
   let layout = null;
   let bestScore = -Infinity;
-  let maxWordsTry = Math.min(options.stopWhenValid ? 8 : 14, themedWords.length);
 
+  if (options.preferChallenge) {
+    const shortExtendedWords = pools.extendedWords.filter(word => word.answer.length <= 5);
+    const challengeWords = withLimitedExtended(pools.coreWords, shortExtendedWords, 20);
+    layout = generateBestLayout(
+      challengeWords,
+      attemptBudget(10000),
+      Math.min(14, challengeWords.length),
+      MIN_PLACED_WORDS,
+      {
+        themeName,
+        acceptChallengeLayout: candidate => layoutPassesThemeGuardrails(candidate, pools.relevanceByAnswer) &&
+          layoutPassesLexicalGuardrails(candidate, { themeName })
+      }
+    );
+  }
+
+  let maxWordsTry = layout ? 0 : Math.min(options.stopWhenValid ? 8 : 14, themedWords.length);
   while (maxWordsTry >= MIN_WORD_TARGET) {
     const attempts = attemptBudget(
     maxWordsTry >= 13 ? 3000 :

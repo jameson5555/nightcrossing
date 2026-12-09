@@ -9,6 +9,11 @@ deploys the latest `main` build directly to the web host.
 Preflight requires enough usable words for the current batch plus one complete
 future batch; enrichment replenishes that rolling reserve on every run.
 
+The first puzzle in each incremental theme batch gets a dedicated search for
+Hard or Expert layouts with longer answers or more entries. The challenge search
+uses the same content and crossing checks. If it misses the target, the regular
+search supplies that slot so the theme can still get its full batch.
+
 The app checks the small puzzle metadata file whenever it returns to the
 foreground, reconnects, and every twelve hours while visible. It downloads the
 full catalog only when the metadata version changes. Android builds set

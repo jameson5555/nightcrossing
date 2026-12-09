@@ -375,7 +375,7 @@ function buildEasyFocusedWordPool(themeName, availableWords) {
   return selected.map(item => item.word);
 }
 
-async function analyzeGeneratedBatchDifficulty(index, generatedIdsThisRun) {
+async function analyzeGeneratedBatchDifficulty(index, generatedIdsThisRun, challengeIds) {
   const labelRank = { Normal: 0, Hard: 1, Expert: 2 };
   const generatedEntries = index.filter(entry => generatedIdsThisRun.has(entry.id));
   const labels = [];
@@ -392,7 +392,7 @@ async function analyzeGeneratedBatchDifficulty(index, generatedIdsThisRun) {
 
     labels.push(label);
 
-    if (!easy) {
+    if (!easy && !challengeIds.has(entry.id)) {
       candidates.push({
         id: entry.id,
         theme: entry.theme,
@@ -481,12 +481,12 @@ async function tryEasyTopOffReplacement(candidate, historicalConsumedByTheme) {
   return { replaced: false, reason: 'no-easy-candidate', bestNearMiss };
 }
 
-async function runEasyTopOffPass(index, generatedIdsThisRun, historicalConsumedByTheme) {
+async function runEasyTopOffPass(index, generatedIdsThisRun, historicalConsumedByTheme, challengeIds) {
   if (!EASY_TOP_OFF_ENABLED || THEME_FILTER_KEYS.size > 0 || generatedIdsThisRun.size === 0) {
     return;
   }
 
-  let analysis = await analyzeGeneratedBatchDifficulty(index, generatedIdsThisRun);
+  let analysis = await analyzeGeneratedBatchDifficulty(index, generatedIdsThisRun, challengeIds);
   const minEasy = DIFFICULTY_RUBRIC.batchSpread.minEasy || 0;
 
   if (analysis.generatedCount === 0 || analysis.easyCount >= minEasy) {
@@ -528,7 +528,7 @@ async function runEasyTopOffPass(index, generatedIdsThisRun, historicalConsumedB
 
     replacements += 1;
     console.log(`  ✨ Easy top-off replaced ${candidate.id} after ${result.attempt} attempt(s).`);
-    analysis = await analyzeGeneratedBatchDifficulty(index, generatedIdsThisRun);
+    analysis = await analyzeGeneratedBatchDifficulty(index, generatedIdsThisRun, challengeIds);
   }
 
   if (analysis.easyCount >= minEasy) {
@@ -764,6 +764,7 @@ function selectReadyReplacementTheme(rotation, historicalConsumedByTheme) {
 async function generateStarters() {
   const historicalConsumedByTheme = new Map();
   const generatedIdsThisRun = new Set();
+  const challengeIds = new Set();
   const rotationEnabled = THEME_FILTER_KEYS.size === 0 && !REGENERATE;
   const rotation = loadRotation();
   const activeThemes = getActiveThemesForGeneration(rotation);
@@ -919,6 +920,7 @@ async function generateStarters() {
         for (let i = startVol; i <= endVol; i++) {
             const id = buildPuzzleId(theme.name, i);
             const legacyId = buildPuzzleId(theme.name, i, true);
+            const preferChallenge = !REGENERATE && i === startVol;
             
             // Skip if this puzzle already exists on disk (from a previous partial run)
             const existingFile = path.join(PUZZLES_DIR, `${id}.json`);
@@ -933,6 +935,7 @@ async function generateStarters() {
                 }
                 index.push({ id: existing.id, title: existing.title, author: existing.author, date: existing.date, cols: existing.size.cols, rows: existing.size.rows, theme: existing.theme });
                 generatedIdsThisRun.add(existing.id);
+                if (preferChallenge) challengeIds.add(existing.id);
                 generatedForTheme++;
                 console.log(`  ⏩ ${id} already exists on disk, added to index.`);
                 continue;
@@ -968,7 +971,9 @@ async function generateStarters() {
             for (let attempt = 1; attempt <= totalAttempts; attempt++) {
               let candidate;
               try {
-                candidate = generateThemedPuzzle(id, theme.name, availableWords);
+                candidate = generateThemedPuzzle(id, theme.name, availableWords, {
+                  preferChallenge: preferChallenge && attempt === 1
+                });
               } catch (err) {
                 if (isExhaustibleGenerationFailure(err)) generationFailureCount++;
                 if (attempt < totalAttempts) continue;
@@ -1021,6 +1026,11 @@ async function generateStarters() {
               theme: puzzle.theme
             });
             generatedIdsThisRun.add(puzzle.id);
+            if (preferChallenge) {
+              const difficulty = classifyDifficulty(await buildDifficultyProfile(puzzle));
+              if (difficulty === 'Hard' || difficulty === 'Expert') challengeIds.add(puzzle.id);
+              else console.warn(`  Using a quality-approved ${difficulty} puzzle for ${id} after the challenge search.`);
+            }
             generatedForTheme++;
             
             const longRatePct = (generatedMetrics.longWordTwoPlusRate * 100).toFixed(0);
@@ -1149,7 +1159,7 @@ async function generateStarters() {
     }
   }
 
-  await runEasyTopOffPass(index, generatedIdsThisRun, historicalConsumedByTheme);
+  await runEasyTopOffPass(index, generatedIdsThisRun, historicalConsumedByTheme, challengeIds);
 
   // Sort index by canonical theme order, then by volume number
   const themeOrder = activeThemes.map(t => t.name);

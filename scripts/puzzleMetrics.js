@@ -4,8 +4,8 @@ function parseClueNumber(entry) {
   return match ? Number(match[1]) : null;
 }
 
-const LONG_WORD_LENGTH = 8;
-const VERY_LONG_WORD_LENGTH = 10;
+export const LONG_WORD_LENGTH = 8;
+export const VERY_LONG_WORD_LENGTH = 10;
 
 function collectWordPathFromStart(grid, cols, rows, startIndex, direction) {
   const indices = [];

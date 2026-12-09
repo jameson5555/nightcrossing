@@ -1,15 +1,57 @@
-# AdSense review preparation — November 9, 2026
+# AdSense review preparation
 
-## Current decision
+## November 20 review result
+
+The user requested another review on November 9 and reported another rejection
+on November 20. The new screenshot lists **Low value content** only. Ownership
+verification remains green. The earlier **Google-served ads on screens without
+publisher-content** finding is absent; that does not prove how Google rendered
+or evaluated the game, or that any specific change cleared the earlier finding.
+
+Public checks on November 20 confirm that the minimal homepage links directly
+to the game, guide, and About page. Both information pages are live. The game
+response contains the JavaScript-disabled fallback, with its normal menu still
+rendered client-side. The submitted site therefore includes the November 9
+changes rather than the original version.
+
+Source inspection shows that the initial app state has an empty catalog and
+the puzzle list waits for saved-progress resolution before displaying themes.
+Pre-rendering could remove a JavaScript dependency for crawlers, but the default
+collapsed menu would expose primarily navigation, theme names, and rank
+information. It would not by itself establish the substantial original value
+and genuine user interest described in the rejection.
+
+Recommended next evidence before another submission:
+
+1. Inspect `https://jamesonmacarthur.com/nightcrossing/` in Search Console using
+   **Test live URL → View tested page**, checking the screenshot, rendered HTML,
+   and resource errors. This diagnoses Google Search rendering, not the separate
+   AdSense review system. No authenticated Search Console inspection has been
+   performed in this session.
+2. Use the H5 approval email's reply channel, if monitored, or available AdSense
+   support to request example affected URLs and guidance for an original H5 game
+   approved for H5 access but rejected for site content. See the updated draft
+   below. No message has been sent.
+3. Assess actual game quality and use: representative clue accuracy, meaningful
+   editorial review of generated puzzles, repeat play, and available traffic
+   evidence. There is no numerical traffic or content quota in this screenshot.
+   Neither account analytics nor hosting logs have been inspected here.
+
+If rendering is incomplete, revisit pre-rendering the actual interface with a
+matching React startup state. Preserve the user's minimal design, saved games,
+and normal loading behavior. Do not reintroduce a temporary introductory block
+or hidden crawler-specific copy. Pre-rendering is a crawlability improvement,
+not a promised remedy for the remaining low-value finding.
+
+## November 9 decision
 
 Keep the separate About and How to Play pages and the game footer links.
 Remove the game-menu tagline and the introductory block that flashed during
 normal loading. Retain a small JavaScript-disabled fallback only. The production
 build and fallback-link checks pass for this cleanup.
 
-The user will request another AdSense review after deploying the remaining
-cleanup. Pre-rendering the actual game menu is explicitly deferred until after
-the review outcome; no pre-rendering or hydration changes are included here.
+The user requested review after the cleanup. Pre-rendering was deferred until
+the review outcome. No pre-rendering or hydration changes were made.
 
 ## Findings
 
@@ -152,15 +194,23 @@ This is a draft only; no email or support message has been sent.
 > is a personal site containing original browser games in subfolders, including
 > Nightcrossing at https://jamesonmacarthur.com/nightcrossing/.
 >
-> AdSense site review reports “Google-served ads on screens without
-> publisher-content” and “Low value content.” I understand that H5 acceptance
-> does not replace AdSense account and site approval.
+> Following a new review requested November 9, AdSense reports “Low value
+> content.” The earlier “Google-served ads on screens without publisher-content”
+> finding is no longer listed. I understand that H5 acceptance does not replace
+> AdSense account and site approval.
 >
-> Can you advise on the appropriate review route for an original HTML5 game
-> under an approved H5 application? Can support identify any example affected
-> URLs or confirm whether the rendered game is accessible during review? I want
-> to address the actual content issue while keeping the domain's homepage as a
-> simple personal landing page.
+> The live site has direct links to the game, a playing guide, About, and Privacy
+> pages. The guide is at
+> https://jamesonmacarthur.com/nightcrossing/how-to-play.html and About is at
+> https://jamesonmacarthur.com/nightcrossing/about.html. Guest play does not
+> require signing in; the game interface loads using JavaScript.
+>
+> Can support identify example affected URLs or confirm whether the rendered
+> game was accessible during review? Is there an appropriate H5-specific support
+> or review route for an original HTML5 game with H5 access already approved?
+> I want to address the substantive content issue while keeping the domain's
+> homepage as a simple personal landing page.
 
-After deploying and verifying the changes, describe the new playing guide and
-information links in any follow-up. Do not claim they are live beforehand.
+The guide and About URLs above were verified live on November 20. Include the
+publisher ID or private account information only in a suitable private support
+channel, not a public community post.
