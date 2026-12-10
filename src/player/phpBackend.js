@@ -8,7 +8,7 @@ export function createPhpBackend({ endpoint }, {
   fetcher = globalThis.fetch, browser = globalThis.window, cache = globalThis.localStorage,
   completionPollMs = 1500, signInTimeoutMs = 180000, onSignIn = () => {}
 } = {}) {
-  let user = null, csrf = '', changed, loginAttempt = null, authEvent = null;
+  let user = null, needsSignIn = false, csrf = '', changed, loginAttempt = null, authEvent = null;
   let deleting = false, cancelPopup, resumingRedirect = false, outboundIntent = null;
   const pending = new Set();
   const cacheKey = `nc_php_user_v1:${endpoint}`;
@@ -33,10 +33,33 @@ export function createPhpBackend({ endpoint }, {
     return true;
   };
   const guestPreference = value => { try { if (value) cache.setItem(guestKey, 'true'); else cache.removeItem(guestKey); } catch { /* optional */ } };
+  // This is only a local profile hint, never a credential or authorization.
+  const readProfileHint = () => {
+    try { return JSON.parse(cache.getItem(cacheKey)); } catch { return null; }
+  };
+  const saveProfileHint = (next, expired = false) => {
+    try {
+      if (next) cache.setItem(cacheKey, JSON.stringify(expired ? { ...next, needsSignIn: true } : next));
+      else cache.removeItem(cacheKey);
+    } catch { /* optional cache */ }
+  };
   const remember = next => {
     user = next;
-    // This is only a local profile hint, never a credential or authorization.
-    try { if (next) cache.setItem(cacheKey, JSON.stringify(next)); else cache.removeItem(cacheKey); } catch { /* optional cache */ }
+    needsSignIn = false;
+    saveProfileHint(next);
+  };
+  const updateSessionStatus = expired => {
+    if (!user || needsSignIn === expired) return;
+    needsSignIn = expired;
+    // A newer login in another tab may have replaced the shared profile hint.
+    if (readProfileHint()?.uid === user.uid) saveProfileHint(user, expired);
+  };
+  const restoreLocalProfile = expired => {
+    const { needsSignIn: previouslyExpired, ...profile } = readProfileHint() || {};
+    user = validUser(profile) ? profile : null;
+    needsSignIn = Boolean(user && previouslyExpired === true);
+    if (expired) updateSessionStatus(true);
+    changed?.(user, { needsSignIn });
   };
   const request = async (action, { body, uid } = {}) => {
     const abort = new AbortController();
@@ -173,6 +196,8 @@ export function createPhpBackend({ endpoint }, {
     if (deleting) throw new Error('This account is being deleted.');
     const current = await session();
     if (current?.uid !== uid) throw errorWith('Sign in again before syncing this account.', 'http-401');
+    assertUser(uid);
+    updateSessionStatus(false);
     let saved = await request('save', { uid });
     for (let attempt = 0; attempt < 5; attempt++) {
       assertUser(uid);
@@ -196,17 +221,16 @@ export function createPhpBackend({ endpoint }, {
   return {
     onAuth: (callback, failed) => {
       changed = callback;
-      try { if (cache.getItem(guestKey) === 'true') { changed(null); return () => { changed = null; }; } } catch { /* optional */ }
+      if (prefersGuest()) { changed(null); return () => { changed = null; }; }
       void session().then(next => {
+        if (prefersGuest()) { changed?.(null); return; }
+        if (!next) { restoreLocalProfile(true); return; }
         const importGuest = confirmRedirect(next);
         remember(next); changed?.(next, { importGuest });
       }, error => {
-        if (error.code === 'unavailable') {
-          let cached;
-          try { cached = JSON.parse(cache.getItem(cacheKey)); } catch { /* no usable cache */ }
-          user = validUser(cached) ? cached : null;
-          changed?.(user);
-        } else failed(error);
+        if (prefersGuest()) changed?.(null);
+        else if (error.code === 'unavailable') restoreLocalProfile(false);
+        else failed(error);
       });
       return () => { changed = null; };
     },
@@ -236,7 +260,10 @@ export function createPhpBackend({ endpoint }, {
       remember(null); changed?.(null);
     },
     merge: (uid, local) => {
-      const operation = merge(uid, local);
+      const operation = merge(uid, local).catch(error => {
+        if (error?.code === 'http-401' && user?.uid === uid) updateSessionStatus(true);
+        throw error;
+      });
       pending.add(operation);
       operation.then(() => pending.delete(operation), () => pending.delete(operation));
       return operation;

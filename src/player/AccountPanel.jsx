@@ -3,10 +3,20 @@ import { usePlayer } from './PlayerContext.js';
 import { hasSavedProgress } from './savedProgress.js';
 import './AccountPanel.css';
 
-export default function AccountPanel() {
+export function AccountSessionNotice({ onOpen }) {
+  const { controller } = usePlayer();
+  const { needsSignIn, phase } = useSyncExternalStore(controller.subscribe, controller.getState);
+  if (!needsSignIn) return null;
+  return <div className="account-panel account-session-notice">
+    <p role="alert"><strong>You’re signed out.</strong> You can still play with your progress on this device. Sign in again to resume cloud saving.</p>
+    <button type="button" aria-haspopup="dialog" disabled={phase !== 'ready'} onClick={onOpen}>Sign in again</button>
+  </div>;
+}
+
+export default function AccountPanel({ opener, onOpen, onClose }) {
   const { controller } = usePlayer();
   const state = useSyncExternalStore(controller.subscribe, controller.getState);
-  const [open, setOpen] = useState(false);
+  const open = Boolean(opener);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [working, setBusy] = useState(false);
   const busy = working || state.phase !== 'ready';
@@ -18,7 +28,7 @@ export default function AccountPanel() {
   const dialogRef = useRef(null);
   const triggerRef = useRef(null);
   useEffect(() => {
-    if (!open || !state.user) return;
+    if (!open || !state.user || state.needsSignIn) return;
     let active = true;
     void controller.getBrowserSaveRecovery().then(recovery => {
       if (active) setBrowserRecovery(recovery);
@@ -26,7 +36,7 @@ export default function AccountPanel() {
       if (active) setError('The separate browser save could not be read. Its data has been left unchanged.');
     });
     return () => { active = false; };
-  }, [controller, open, state.user]);
+  }, [controller, open, state.user, state.needsSignIn]);
   useEffect(() => {
     if (!state.enabled || state.user) return;
     let active = true;
@@ -36,12 +46,15 @@ export default function AccountPanel() {
     return () => { active = false; };
   }, [state.enabled, state.scope, state.user]);
   useEffect(() => {
-    if (!open) return;
+    if (!opener) return;
     const dialog = dialogRef.current;
     const trigger = triggerRef.current;
     dialog.showModal();
-    return () => { dialog.close(); trigger?.focus(); };
-  }, [open]);
+    return () => {
+      dialog.close();
+      (opener.isConnected ? opener : trigger)?.focus({ preventScroll: true });
+    };
+  }, [opener]);
   if (!state.enabled) return null;
   const run = async action => {
     setBusy(true);
@@ -49,11 +62,11 @@ export default function AccountPanel() {
     try { await action(); } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   };
-  const cloudCopy = { off: 'Progress saved on this device', saving: 'Saving to your account…',
+  const cloudCopy = state.needsSignIn ? 'Signed out · cloud saving paused' : { off: 'Progress saved on this device', saving: 'Saving to your account…',
     saved: 'Progress saved to your account', pending: 'Saved on this device · cloud save pending',
     error: 'Saved on this device · cloud save needs attention' }[state.cloud];
   const label = state.user ? 'Account' : guestHasProgress ? 'Save progress' : 'Sign in';
-  const needsAttention = state.user && (state.cloud === 'pending' || state.cloud === 'error');
+  const needsAttention = state.user && (state.needsSignIn || state.cloud === 'pending' || state.cloud === 'error');
   const download = async (browserSave = false) => {
     const raw = await (browserSave ? controller.exportBrowserSave() : controller.exportSave());
     const url = URL.createObjectURL(new Blob([raw], { type: 'application/json' }));
@@ -72,7 +85,7 @@ export default function AccountPanel() {
       aria-haspopup="dialog" aria-expanded={open}
       aria-label={needsAttention ? `${label} · ${cloudCopy}` : label}
       title={state.user ? cloudCopy : guestHasProgress ? 'Sign in to keep your progress across devices' : 'Restore your account on this device'}
-      onClick={() => setOpen(true)}>
+      onClick={onOpen}>
       {!state.user && guestHasProgress && <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
         <path d="M7 18H6a4 4 0 0 1-.8-7.9A7 7 0 0 1 19 9a4.5 4.5 0 0 1 0 9h-2" />
         <path d="M12 20V11m-3 3 3-3 3 3" />
@@ -80,14 +93,14 @@ export default function AccountPanel() {
       {label}
       {needsAttention && <span className="account-attention-dot" aria-hidden="true" />}
     </button>
-    {open && <dialog ref={dialogRef} className="account-dialog" onCancel={event => {
-      if (busy) event.preventDefault(); else setOpen(false);
+    {open && <dialog ref={dialogRef} className="account-dialog" aria-labelledby="account-dialog-title" onCancel={event => {
+      if (busy) event.preventDefault(); else onClose();
     }}>
       <div className="account-dialog-heading">
-        <h2>{state.user ? 'Your account' : 'Keep your progress'}</h2>
-        <button type="button" aria-label="Close account window" disabled={busy} onClick={() => setOpen(false)}>×</button>
+        <h2 id="account-dialog-title">{state.needsSignIn ? 'Sign in again' : state.user ? 'Your account' : 'Keep your progress'}</h2>
+        <button type="button" aria-label="Close account window" disabled={busy} onClick={onClose}>×</button>
       </div>
-      {state.user ? <>
+      {state.user && !state.needsSignIn ? <>
         <p><strong>{state.user.email || state.user.displayName}</strong></p>
         <p role="status">{cloudCopy}</p>
         <div className="account-actions">
@@ -95,7 +108,7 @@ export default function AccountPanel() {
           <button type="button" disabled={busy} onClick={() => { void run(controller.signOut); }}>Sign out</button>
         </div>
       </> : <>
-        <p>Sign in to keep your progress across devices.</p>
+        <p>{state.needsSignIn ? 'Cloud saving is paused. Sign in to resume saving your progress to your account.' : 'Sign in to keep your progress across devices.'}</p>
         <button type="button" className="account-google" disabled={busy || !state.available} onClick={() => {
           setSigningIn(true);
           void run(() => controller.signIn()).finally(() => setSigningIn(false));
@@ -105,18 +118,20 @@ export default function AccountPanel() {
           <button type="button" onClick={controller.cancelSignIn}>Cancel</button>
         </div>}
         {!state.available && <p>Google sign-in is not available yet.</p>}
+        {state.needsSignIn && <button type="button" className="account-switch-guest" disabled={busy}
+          onClick={() => { void run(controller.signOut); }}>Switch to guest progress</button>}
         <p className="account-small"><a href={`${import.meta.env.BASE_URL}privacy.html`}>Privacy</a></p>
       </>}
       {(state.user || guestHasProgress) && <details className="account-options">
         <summary>More options</summary>
         <div className="account-actions">
           {state.user && <>
-            <button type="button" disabled={busy || state.cloud === 'saving'} onClick={() => { void run(controller.sync); }}>Sync now</button>
+            {!state.needsSignIn && <button type="button" disabled={busy || state.cloud === 'saving'} onClick={() => { void run(controller.sync); }}>Sync now</button>}
             <button type="button" disabled={busy} onClick={() => { void run(() => download()); }}>Download a backup</button>
           </>}
-          {(!state.user || browserRecovery?.available) && <button type="button" disabled={busy} onClick={() => { void run(() => download(true)); }}>Download browser backup</button>}
+          {(!state.user || (!state.needsSignIn && browserRecovery?.available)) && <button type="button" disabled={busy} onClick={() => { void run(() => download(true)); }}>Download browser backup</button>}
         </div>
-        {state.user && browserRecovery?.available && <section className="account-browser-recovery" aria-label="Recover browser progress">
+        {state.user && !state.needsSignIn && browserRecovery?.available && <section className="account-browser-recovery" aria-label="Recover browser progress">
           <p>Another browser save is available. Add it to this account?</p>
           {browserRecovery.differentOwner ? <>
             {confirmRecovery ? <>
@@ -134,7 +149,7 @@ export default function AccountPanel() {
             <button type="button" disabled={busy} onClick={() => { void run(() => controller.chooseEdition(id, edition)); }}>Use this saved version</button>
           </div>)}
         </details>}
-        {state.user && (confirmDelete ? <div className="account-delete-confirm">
+        {state.user && !state.needsSignIn && (confirmDelete ? <div className="account-delete-confirm">
           <p>Delete your account and cloud save? Guest progress stays on this device.</p>
           <button type="button" disabled={busy} onClick={() => { void run(controller.deleteAccount); }}>Confirm deletion with Google</button>
           <button type="button" disabled={busy} onClick={() => setConfirmDelete(false)}>Keep my account</button>

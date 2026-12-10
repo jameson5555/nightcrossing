@@ -8,7 +8,7 @@ const messageFor = error => {
   if (code.includes('popup-closed') || code.includes('cancelled-popup')) return 'Sign-in was cancelled. Your progress is still on this device.';
   if (code.includes('popup-blocked')) return 'Allow popups for this site, then try Google sign-in again.';
   if (code.includes('unauthorized-domain')) return 'Google sign-in is not enabled for this website yet.';
-  if (code.includes('http-401')) return 'Your login session has expired. Your progress is safe here. Sign out and sign in again to resume saving.';
+  if (code === 'http-401') return 'Sign in again to resume cloud saving.';
   if (code.includes('network') || code.includes('unavailable') || code === 'sync-timeout') return 'Cloud saves are unavailable right now. Your progress is saved on this device and will retry when you reconnect.';
   return error?.message || 'Cloud saves could not be reached. Your progress is still saved on this device.';
 };
@@ -22,7 +22,8 @@ export function createCloudController({ backing, config, backendFactory,
   device = globalThis.crypto.randomUUID(), now = Date.now, debounceMs = 2000, maxWaitMs = 15000 }) {
   const initial = config.enabled ? createPendingSessionScope() : null;
   let state = { enabled: config.enabled, available: false, phase: config.enabled ? 'loading' : 'ready', user: null,
-    cloud: 'off', message: '', epoch: 0, scope: initial?.scope || createSessionScope(backing), archives: {}, lastSavedAt: null };
+    needsSignIn: false, cloud: 'off', message: '', epoch: 0, scope: initial?.scope || createSessionScope(backing),
+    archives: {}, lastSavedAt: null };
   const listeners = new Set();
   const emit = patch => {
     state = { ...state, ...patch };
@@ -65,7 +66,7 @@ export function createCloudController({ backing, config, backendFactory,
     if (inFlight) return inFlight;
     clearTimers();
     const token = generation, uid = state.user.uid, store = profile, capturedDirty = dirty;
-    emit({ cloud: 'saving', message: '' });
+    if (!state.needsSignIn) emit({ cloud: 'saving', message: '' });
     const operation = (async () => {
       try {
         const local = cloudSnapshot(await store.snapshot());
@@ -74,17 +75,19 @@ export function createCloudController({ backing, config, backendFactory,
         if (playing) pendingRemote = mergeSnapshots(pendingRemote || emptySnapshot(), merged);
         else await installRemote(merged, token);
         if (token !== generation) return;
-        emit({ cloud: dirty === capturedDirty ? 'saved' : 'pending', lastSavedAt: now(), message: '' });
+        emit({ needsSignIn: false, cloud: dirty === capturedDirty ? 'saved' : 'pending', lastSavedAt: now(), message: '' });
         if (dirty !== capturedDirty) schedule();
       } catch (error) {
-        if (token === generation) emit({ cloud: 'error', message: messageFor(error) });
+        if (token !== generation || state.needsSignIn) return;
+        if (error?.code === 'http-401') emit({ needsSignIn: true, cloud: 'off', message: '' });
+        else emit({ cloud: 'error', message: messageFor(error) });
       }
     })();
     inFlight = operation;
     await operation;
     if (inFlight === operation) inFlight = null;
   }
-  const transition = async user => {
+  const transition = async (user, { needsSignIn = false } = {}) => {
     const token = ++generation;
     const requestedImport = importRequested;
     importRequested = null;
@@ -97,7 +100,7 @@ export function createCloudController({ backing, config, backendFactory,
     if (token !== generation) return;
     profile = null;
     if (!user) {
-      emit({ phase: 'ready', user: null, cloud: 'off', scope: createSessionScope(backing),
+      emit({ phase: 'ready', user: null, needsSignIn: false, cloud: 'off', scope: createSessionScope(backing),
         epoch: state.epoch + 1, archives: {}, lastSavedAt: null });
       return;
     }
@@ -106,38 +109,42 @@ export function createCloudController({ backing, config, backendFactory,
         onChange: () => {
           if (token !== generation || deleting) return;
           dirty++;
+          if (state.needsSignIn) return;
           if (state.cloud !== 'pending') emit({ cloud: 'pending' });
           schedule();
         } });
       await store.snapshot();
-      const { value: owner } = await backing.get({ key: 'nc_guest_progress_owner' });
-      const declinedKey = `nc_guest_import_declined_${user.uid}`;
-      const { value: declined } = await backing.get({ key: declinedKey });
-      // Sign-in carries the browser save with it. Restoring an existing session
-      // does the same for this owner, even if an old import marker was set.
-      // Never attach a guest save reserved by another account automatically.
-      if (requestedImport === false && (!owner || owner === user.uid)) {
-        await backing.set({ key: declinedKey, value: 'true' });
-      }
-      const shouldImport = requestedImport === true ||
-        (requestedImport === null && !declined);
-      if (shouldImport && (!owner || owner === user.uid)) {
-        const guest = await readGuestProgress(backing);
-        const before = await store.snapshot();
-        if (serializeSnapshot(mergeSnapshots(before, guest)) !== serializeSnapshot(before)) {
-          await backupBrowserMerge(user.uid, before, guest);
+      if (!needsSignIn) {
+        const { value: owner } = await backing.get({ key: 'nc_guest_progress_owner' });
+        const declinedKey = `nc_guest_import_declined_${user.uid}`;
+        const { value: declined } = await backing.get({ key: declinedKey });
+        // Sign-in carries the browser save with it. Restoring an existing session
+        // does the same for this owner, even if an old import marker was set.
+        // Never attach a guest save reserved by another account automatically.
+        if (requestedImport === false && (!owner || owner === user.uid)) {
+          await backing.set({ key: declinedKey, value: 'true' });
         }
-        await backing.set({ key: 'nc_guest_progress_owner', value: user.uid });
-        await store.merge(guest);
-        await backing.set({ key: `nc_guest_imported_${user.uid}`, value: 'true' });
-        await backing.remove({ key: declinedKey });
+        const shouldImport = requestedImport === true ||
+          (requestedImport === null && !declined);
+        if (shouldImport && (!owner || owner === user.uid)) {
+          const guest = await readGuestProgress(backing);
+          const before = await store.snapshot();
+          if (serializeSnapshot(mergeSnapshots(before, guest)) !== serializeSnapshot(before)) {
+            await backupBrowserMerge(user.uid, before, guest);
+          }
+          await backing.set({ key: 'nc_guest_progress_owner', value: user.uid });
+          await store.merge(guest);
+          await backing.set({ key: `nc_guest_imported_${user.uid}`, value: 'true' });
+          await backing.remove({ key: declinedKey });
+        }
       }
+      const saved = await store.snapshot();
       if (token !== generation) return;
       profile = store;
-      const saved = await store.snapshot();
       emit({ user: { uid: user.uid, displayName: user.displayName, email: user.email },
-        scope: createSessionScope(store), epoch: state.epoch + 1, archives: saved.archives, cloud: 'saving' });
-      await sync();
+        needsSignIn, scope: createSessionScope(store), epoch: state.epoch + 1, archives: saved.archives,
+        cloud: needsSignIn ? 'off' : 'saving' });
+      if (!needsSignIn) await sync();
       if (token === generation) emit({ phase: 'ready' });
     } catch (error) {
       if (token === generation) emit({ phase: 'error', message: messageFor(error) });
@@ -157,7 +164,7 @@ export function createCloudController({ backing, config, backendFactory,
           emit({ available: true });
           backend.onAuth((user, options) => {
             if (options?.importGuest === true) importRequested = true;
-            void transition(user);
+            void transition(user, options);
           }, error => emit({ phase: 'error', message: messageFor(error) }));
         } catch (error) { emit({ phase: 'error', message: messageFor(error) }); }
       })();
@@ -172,7 +179,7 @@ export function createCloudController({ backing, config, backendFactory,
     cancelSignIn: () => backend?.cancelSignIn?.(),
     signOut: async () => {
       if (!backend || playing || deleting || recovering) return;
-      await sync();
+      if (!state.needsSignIn) await sync();
       try { await backend.signOut(); }
       catch (error) { emit({ message: messageFor(error) }); }
     },

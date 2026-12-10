@@ -15,7 +15,7 @@ function harness({ initial = {}, restoredUser = null, restoredOptions } = {}) {
   const saves = new Map();
   let authChanged;
   let signInUser = { uid: 'alice', email: 'alice@example.test' };
-  let offline = false, resumedUser;
+  let offline = false, expired = false, resumedUser;
   const backend = {
     onAuth: callback => { authChanged = callback; callback(restoredUser, restoredOptions); },
     signIn: async () => authChanged(signInUser), signOut: async () => authChanged(null),
@@ -27,6 +27,7 @@ function harness({ initial = {}, restoredUser = null, restoredOptions } = {}) {
     },
     merge: async (uid, local) => {
       if (offline) throw Object.assign(new Error('offline'), { code: 'unavailable' });
+      if (expired) throw Object.assign(new Error('signed out'), { code: 'http-401' });
       const merged = mergeSnapshots(saves.get(uid) || emptySnapshot(), local);
       saves.set(uid, merged);
       return merged;
@@ -45,6 +46,7 @@ function harness({ initial = {}, restoredUser = null, restoredOptions } = {}) {
   return { controller, backing, values, saves, settled,
     completeRedirect: user => { resumedUser = user; },
     setOffline: value => { offline = value; },
+    setExpired: value => { expired = value; },
     setUser: user => { signInUser = user; } };
 }
 
@@ -290,6 +292,7 @@ test('offline changes remain local and sync successfully after reconnection', as
   h.setOffline(true);
   await h.controller.signIn(); await h.settled();
   assert.equal(h.controller.getState().cloud, 'error');
+  assert.equal(h.controller.getState().needsSignIn, false);
   await h.controller.getState().scope.set({ key: 'puzzle_progress_test', value: '["C"]' });
   await h.controller.sync();
   assert.equal((await h.controller.getState().scope.get({ key: 'puzzle_progress_test' })).value, '["C"]');
@@ -298,6 +301,56 @@ test('offline changes remain local and sync successfully after reconnection', as
   assert.equal(h.saves.get('alice').records.puzzle_progress_test.value, '["C"]');
   assert.equal(h.controller.getState().cloud, 'saved');
   await h.controller.signOut(); await h.settled();
+});
+
+test('session loss during play keeps the account save writable and signing in syncs those edits', async () => {
+  const alice = { uid: 'alice', email: 'alice@example.test' };
+  const key = 'puzzle_progress_test';
+  const h = harness({ restoredUser: alice, initial: { [key]: '["G"]' } });
+  await h.controller.start(); await h.settled();
+  const { scope, epoch } = h.controller.getState();
+  await scope.set({ key, value: '["A"]' });
+  await h.controller.sync();
+  await h.controller.setPlaying(true);
+  h.setExpired(true);
+  await h.controller.sync();
+  assert.equal(h.controller.getState().needsSignIn, true);
+  assert.equal(h.controller.getState().scope, scope);
+  assert.equal(h.controller.getState().epoch, epoch);
+  await scope.set({ key, value: '["A","B"]' });
+  assert.equal(h.controller.getState().cloud, 'off');
+  assert.equal(h.saves.get('alice').records[key].value, '["A"]');
+  h.setOffline(true);
+  await h.controller.setPlaying(false);
+  await h.controller.sync();
+  assert.equal(h.controller.getState().needsSignIn, true);
+  h.setOffline(false);
+  h.setExpired(false);
+  h.completeRedirect(alice);
+  await h.controller.sync(); await h.settled();
+  assert.equal(h.controller.getState().needsSignIn, false);
+  assert.equal(h.saves.get('alice').records[key].value, '["A","B"]');
+  assert.equal(h.values.get(key), '["G"]');
+});
+
+test('startup with a known expired session uses only cached account progress until the player chooses guest', async () => {
+  const remote = emptySnapshot();
+  const key = 'puzzle_progress_test';
+  remote.records[key] = { value: '["A"]', stamp: { time: 1, device: 'other' } };
+  const h = harness({ restoredUser: { uid: 'alice' }, restoredOptions: { needsSignIn: true }, initial: {
+    nc_account_alice: JSON.stringify(remote), [key]: '["G"]', puzzle_progress_guest: '["B"]'
+  } });
+  await h.controller.start(); await h.settled();
+  const { scope, needsSignIn } = h.controller.getState();
+  assert.equal(needsSignIn, true);
+  assert.equal((await scope.get({ key })).value, '["A"]');
+  assert.equal((await scope.get({ key: 'puzzle_progress_guest' })).value, null);
+  assert.equal(h.saves.size, 0);
+  await h.controller.signOut(); await h.settled();
+  assert.equal(h.controller.getState().needsSignIn, false);
+  assert.equal(h.controller.getState().user, null);
+  assert.equal((await h.controller.getState().scope.get({ key })).value, '["G"]');
+  assert.equal(h.values.get('nc_account_alice'), JSON.stringify(remote));
 });
 
 test('remote changes wait for the menu and an old screen cannot write after a refresh', async () => {

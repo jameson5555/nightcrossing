@@ -7,7 +7,7 @@ import { getWordAt, getSolvedClueIds } from './utils/crossword';
 import { getClueText } from './utils/clues';
 
 import { usePlayer } from './player/PlayerContext.js';
-import AccountPanel from './player/AccountPanel.jsx';
+import AccountPanel, { AccountSessionNotice } from './player/AccountPanel.jsx';
 import { getJourneyRankLevel, getBadgeName, getBadgeAsset } from './utils/badges';
 import { LocalNotifications } from '@capacitor/local-notifications';
 import { Capacitor } from '@capacitor/core';
@@ -146,6 +146,7 @@ function App() {
   const [puzzlesIndex, setPuzzlesIndex] = useState([]);
   const [puzzleMeta, setPuzzleMeta] = useState({});
   const [puzzleListState, setPuzzleListState] = useState(null);
+  const [accountOpener, setAccountOpener] = useState(null);
   const [puzzleListRefreshToken, setPuzzleListRefreshToken] = useState(0);
   const [completionRewardInfo, setCompletionRewardInfo] = useState(null);
   const [hasUsedFreeHint, setHasUsedFreeHint] = useState(false);
@@ -770,6 +771,7 @@ function App() {
   const shouldCompactHeaderTitle = isPlayView && hasVisibleTopClue;
   const titleClueLabel = displayedClue.num ? `${displayedClue.num}${displayedClue.dir === 'across' ? 'a' : 'd'}` : '';
   const titleModeClass = isPlayView ? 'puzzle-title' : 'menu-title';
+  const openAccount = event => setAccountOpener(event.currentTarget);
 
   return (
     <div className="app-container animate-fade-in">
@@ -818,6 +820,8 @@ function App() {
           )}
         </div>
       </header>
+
+      {!isPlayView && <AccountSessionNotice onOpen={openAccount} />}
 
       {isPlayView ? (
         <>
@@ -888,7 +892,7 @@ function App() {
             refreshToken={puzzleListRefreshToken}
           />
           <footer className="menu-footer" aria-label="Game links">
-            <AccountPanel />
+            <AccountPanel opener={accountOpener} onOpen={openAccount} onClose={() => setAccountOpener(null)} />
             <a className="privacy-link" href={`${import.meta.env.BASE_URL}how-to-play.html`}>How to play</a>
             <a className="privacy-link" href={`${import.meta.env.BASE_URL}about.html`}>About</a>
             <a className="privacy-link" href={`${import.meta.env.BASE_URL}privacy.html`}>Privacy</a>

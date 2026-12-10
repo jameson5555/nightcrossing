@@ -89,6 +89,81 @@ test('offline reload restores only a cached profile hint; offline sign-out stays
   assert.equal(await start(third), null);
 });
 
+test('a missing session retains the last profile hint and keeps cloud saves gated on the same account', async () => {
+  const cache = memory();
+  const config = { endpoint: '/api/index.php' };
+  let remoteUser = alice, offline = false, saves = 0;
+  const fetcher = async url => {
+    if (offline) throw new TypeError('offline');
+    if (url.includes('action=session')) return response({ user: remoteUser, csrf: 'csrf' });
+    if (url.includes('action=save')) {
+      saves++;
+      return response({ revision: 0, payload: serializeSnapshot(emptySnapshot()) });
+    }
+    assert.match(url, /action=logout/);
+    remoteUser = null;
+    return response({ ok: true });
+  };
+  const restore = async () => {
+    const backend = createPhpBackend(config, { cache, fetcher });
+    const profile = await new Promise((resolve, reject) =>
+      backend.onAuth((user, options) => resolve({ user, options }), reject));
+    return { backend, ...profile };
+  };
+  const first = await restore();
+  assert.deepEqual(first.user, alice);
+  remoteUser = null;
+  await assert.rejects(first.backend.merge(uid, emptySnapshot()), { code: 'http-401' });
+  const expired = await restore();
+  assert.deepEqual(expired.user, alice);
+  assert.equal(expired.options.needsSignIn, true);
+  offline = true;
+  const offlineReload = await restore();
+  assert.deepEqual(offlineReload.user, alice);
+  assert.equal(offlineReload.options.needsSignIn, true);
+
+  offline = false;
+  remoteUser = { ...alice, uid: `g_${'b'.repeat(32)}` };
+  await assert.rejects(expired.backend.merge(uid, emptySnapshot()), { code: 'http-401' });
+  assert.equal(saves, 0);
+  remoteUser = alice;
+  await expired.backend.merge(uid, emptySnapshot());
+  assert.equal(saves, 1);
+  offline = true;
+  assert.equal((await restore()).options.needsSignIn, false);
+  await expired.backend.signOut();
+  assert.equal((await restore()).user, null);
+});
+
+test('the first online reload after expiry recognizes a legacy profile hint', async () => {
+  const cache = memory();
+  const endpoint = '/api/index.php';
+  cache.setItem(`nc_php_user_v1:${endpoint}`, JSON.stringify(alice));
+  const backend = createPhpBackend({ endpoint }, { cache,
+    fetcher: async () => response({ user: null, csrf: 'csrf' }) });
+  const result = await new Promise((resolve, reject) =>
+    backend.onAuth((user, options) => resolve({ user, options }), reject));
+  assert.deepEqual(result, { user: alice, options: { needsSignIn: true } });
+});
+
+test('an older tab cannot replace the cached profile from a newer login', async () => {
+  const cache = memory(), config = { endpoint: '/api/index.php' };
+  let remoteUser = alice, offline = false;
+  const makeBackend = () => createPhpBackend(config, { cache, fetcher: async url => {
+    if (offline) throw new TypeError('offline');
+    assert.match(url, /action=session/);
+    return response({ user: remoteUser, csrf: 'csrf' });
+  } });
+  const oldTab = makeBackend();
+  await start(oldTab);
+  const bob = { uid: `g_${'b'.repeat(32)}`, displayName: 'Bob', email: 'bob@example.test' };
+  remoteUser = bob;
+  assert.deepEqual(await start(makeBackend()), bob);
+  await assert.rejects(oldTab.merge(uid, emptySnapshot()), { code: 'http-401' });
+  offline = true;
+  assert.deepEqual(await start(makeBackend()), bob);
+});
+
 test('normal sign-in leaves and returns in the same tab, clears signed-out preference and resumes the matching import', async () => {
   const cache = memory(), navigations = [];
   const config = { endpoint: '/api/index.php' };
